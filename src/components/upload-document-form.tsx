@@ -16,7 +16,7 @@ import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { Plus, Trash2 } from "lucide-react";
 
-const fileSchema = z.custom<FileList>().refine(files => files.length > 0, "A file is required.");
+const fileSchema = z.custom<FileList>().refine(files => files && files.length > 0, "A file is required.");
 
 const formSchema = z.object({
   fileName: z.string().min(3, {
@@ -37,7 +37,7 @@ export function UploadDocumentForm({ onUpload, setOpen }: UploadDocumentFormProp
     resolver: zodResolver(formSchema),
     defaultValues: {
       fileName: "",
-      documents: [{ file: undefined }],
+      documents: [{ file: undefined as any }],
     },
   });
 
@@ -50,7 +50,7 @@ export function UploadDocumentForm({ onUpload, setOpen }: UploadDocumentFormProp
     const formData = new FormData();
     formData.append("fileName", values.fileName);
     values.documents.forEach((doc, index) => {
-      if (doc.file[0]) {
+      if (doc.file && doc.file[0]) {
         formData.append(`file_${index}`, doc.file[0]);
       }
     });
