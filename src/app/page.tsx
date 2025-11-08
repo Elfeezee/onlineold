@@ -43,27 +43,37 @@ export default function DashboardPage() {
     }
   }, [searchQuery, pastAccessPatterns]);
 
-  const handleUpload = useCallback((newDocumentData: { fileName: string; file: FileList }) => {
-    const file = newDocumentData.file[0];
-    let fileType: Document['type'] = 'other';
-    if (file.type.includes('pdf')) fileType = 'pdf';
-    else if (file.type.includes('word')) fileType = 'word';
-    else if (file.type.includes('image')) fileType = 'image';
-    else if (file.type.includes('sheet') || file.type.includes('csv')) fileType = 'spreadsheet';
+  const handleUpload = useCallback((newDocumentData: { fileName: string; documents: { file: FileList }[] }) => {
+    const newDocs: Document[] = newDocumentData.documents.map((docItem, index) => {
+      const file = docItem.file[0];
+      if (!file) return null;
 
-    const newDoc: Document = {
-      id: (documents.length + 1).toString(),
-      name: newDocumentData.fileName.endsWith(file.name.split('.').pop() || '') ? newDocumentData.fileName : `${newDocumentData.fileName}.${file.name.split('.').pop()}`,
-      type: fileType,
-      uploadDate: new Date().toISOString().split("T")[0],
-      size: `${(file.size / 1024 / 1024).toFixed(2)} MB`,
-    };
+      let fileType: Document['type'] = 'other';
+      if (file.type.includes('pdf')) fileType = 'pdf';
+      else if (file.type.includes('word')) fileType = 'word';
+      else if (file.type.includes('image')) fileType = 'image';
+      else if (file.type.includes('sheet') || file.type.includes('csv')) fileType = 'spreadsheet';
+      
+      const docName = newDocumentData.documents.length > 1
+        ? `${newDocumentData.fileName} (${index + 1}).${file.name.split('.').pop()}`
+        : `${newDocumentData.fileName}.${file.name.split('.').pop()}`;
 
-    setDocuments((prev) => [newDoc, ...prev]);
-    toast({
-      title: "File Uploaded",
-      description: `"${newDoc.name}" has been successfully uploaded.`,
-    });
+      return {
+        id: (documents.length + 1 + index).toString(),
+        name: docName,
+        type: fileType,
+        uploadDate: new Date().toISOString().split("T")[0],
+        size: `${(file.size / 1024 / 1024).toFixed(2)} MB`,
+      };
+    }).filter((doc): doc is Document => doc !== null);
+
+    if (newDocs.length > 0) {
+      setDocuments((prev) => [...newDocs, ...prev]);
+      toast({
+        title: "Files Uploaded",
+        description: `${newDocs.length} document(s) have been successfully uploaded.`,
+      });
+    }
     setUploadDialogOpen(false);
   }, [documents.length, toast]);
   
