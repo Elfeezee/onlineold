@@ -1,0 +1,96 @@
+"use client";
+
+import { z } from "zod";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Button } from "@/components/ui/button";
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
+import { useToast } from "@/hooks/use-toast";
+
+const formSchema = z.object({
+  fileName: z.string().min(3, {
+    message: "File name must be at least 3 characters.",
+  }),
+  file: z.custom<FileList>()
+    .refine((file) => file?.length > 0, "A file is required.")
+});
+
+interface UploadDocumentFormProps {
+  onUpload: (data: z.infer<typeof formSchema>) => void;
+  setOpen: (open: boolean) => void;
+}
+
+export function UploadDocumentForm({ onUpload, setOpen }: UploadDocumentFormProps) {
+  const { toast } = useToast();
+
+  const form = useForm<z.infer<typeof formSchema>>({
+    resolver: zodResolver(formSchema),
+    defaultValues: {
+      fileName: "",
+      file: undefined,
+    },
+  });
+
+  function onSubmit(values: z.infer<typeof formSchema>) {
+    try {
+      onUpload(values);
+    } catch (error) {
+      toast({
+        variant: "destructive",
+        title: "Upload Failed",
+        description: "There was a problem with your upload.",
+      });
+    }
+  }
+
+  return (
+    <Form {...form}>
+      <form onSubmit={form.handleSubmit(onSubmit)} className="grid gap-4 py-4">
+        <FormField
+          control={form.control}
+          name="fileName"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>File Name</FormLabel>
+              <FormControl>
+                <Input placeholder="e.g., Building Permit 2024-042" {...field} />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        <FormField
+          control={form.control}
+          name="file"
+          render={({ field: { value, onChange, ...fieldProps } }) => (
+            <FormItem>
+              <FormLabel>Document</FormLabel>
+              <FormControl>
+                <Input
+                  type="file"
+                  {...fieldProps}
+                  onChange={(event) => {
+                    onChange(event.target.files);
+                  }}
+                />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        <div className="flex justify-end gap-2 pt-4">
+            <Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
+            <Button type="submit">Upload</Button>
+        </div>
+      </form>
+    </Form>
+  );
+}
