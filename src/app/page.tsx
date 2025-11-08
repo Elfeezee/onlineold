@@ -14,6 +14,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Card, CardContent } from "@/components/ui/card";
+import { uploadFiles } from "./actions";
 
 export default function DashboardPage() {
   const { toast } = useToast();
@@ -43,55 +44,56 @@ export default function DashboardPage() {
     }
   }, [searchQuery, pastAccessPatterns]);
 
-  const handleUpload = useCallback((newDocumentData: { fileName: string; documents: { file: FileList }[] }) => {
-    const newDocs: Document[] = newDocumentData.documents.map((docItem, index) => {
-      const file = docItem.file[0];
-      if (!file) return null;
+  const handleUpload = useCallback(async (formData: FormData) => {
+    const result = await uploadFiles(formData);
 
-      let fileType: Document['type'] = 'other';
-      if (file.type.includes('pdf')) fileType = 'pdf';
-      else if (file.type.includes('word')) fileType = 'word';
-      else if (file.type.includes('image')) fileType = 'image';
-      else if (file.type.includes('sheet') || file.type.includes('csv')) fileType = 'spreadsheet';
-      
-      const docName = newDocumentData.documents.length > 1
-        ? `${newDocumentData.fileName} (${index + 1}).${file.name.split('.').pop()}`
-        : `${newDocumentData.fileName}.${file.name.split('.').pop()}`;
+    if (result.error) {
+        toast({
+            variant: "destructive",
+            title: "Upload Failed",
+            description: result.error,
+        });
+        return;
+    }
 
-      return {
-        id: (documents.length + 1 + index).toString(),
-        name: docName,
-        type: fileType,
-        uploadDate: new Date().toISOString().split("T")[0],
-        size: `${(file.size / 1024 / 1024).toFixed(2)} MB`,
-      };
-    }).filter((doc): doc is Document => doc !== null);
-
-    if (newDocs.length > 0) {
-      setDocuments((prev) => [...newDocs, ...prev]);
+    if (result.newDocs && result.newDocs.length > 0) {
+      setDocuments((prev) => [...result.newDocs!, ...prev]);
       toast({
         title: "Files Uploaded",
-        description: `${newDocs.length} document(s) have been successfully uploaded.`,
+        description: `${result.newDocs.length} document(s) have been successfully uploaded.`,
       });
+      setUploadDialogOpen(false);
     }
-    setUploadDialogOpen(false);
-  }, [documents.length, toast]);
+  }, [toast]);
   
   const handleView = useCallback((doc: Document) => {
     if (!pastAccessPatterns.includes(doc.name)) {
       setPastAccessPatterns((prev) => [...prev, doc.name]);
     }
-    toast({
-      title: `Viewing ${doc.name}`,
-      description: "In a real application, this would open the document viewer.",
-    });
+    if (doc.url) {
+      window.open(doc.url, '_blank');
+    } else {
+      toast({
+        title: `Viewing ${doc.name}`,
+        description: "In a real application, this would open the document viewer.",
+      });
+    }
   }, [pastAccessPatterns, toast]);
 
   const handleDownload = useCallback((doc: Document) => {
-    toast({
-      title: `Downloading ${doc.name}`,
-      description: "Your file download would start shortly.",
-    });
+    if (doc.url) {
+      const link = document.createElement('a');
+      link.href = doc.url;
+      link.download = doc.name;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    } else {
+      toast({
+        title: `Downloading ${doc.name}`,
+        description: "Your file download would start shortly.",
+      });
+    }
   }, [toast]);
 
   const filteredDocuments = useMemo(() => {

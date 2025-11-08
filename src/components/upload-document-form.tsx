@@ -26,7 +26,7 @@ const formSchema = z.object({
 });
 
 interface UploadDocumentFormProps {
-  onUpload: (data: z.infer<typeof formSchema>) => void;
+  onUpload: (data: FormData) => Promise<void>;
   setOpen: (open: boolean) => void;
 }
 
@@ -46,16 +46,16 @@ export function UploadDocumentForm({ onUpload, setOpen }: UploadDocumentFormProp
     name: "documents",
   });
 
-  function onSubmit(values: z.infer<typeof formSchema>) {
-    try {
-      onUpload(values);
-    } catch (error) {
-      toast({
-        variant: "destructive",
-        title: "Upload Failed",
-        description: "There was a problem with your upload.",
-      });
-    }
+  async function onSubmit(values: z.infer<typeof formSchema>) {
+    const formData = new FormData();
+    formData.append("fileName", values.fileName);
+    values.documents.forEach((doc, index) => {
+      if (doc.file[0]) {
+        formData.append(`file_${index}`, doc.file[0]);
+      }
+    });
+    
+    await onUpload(formData);
   }
 
   return (
@@ -127,7 +127,9 @@ export function UploadDocumentForm({ onUpload, setOpen }: UploadDocumentFormProp
 
         <div className="flex justify-end gap-2 pt-4">
             <Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
-            <Button type="submit">Upload</Button>
+            <Button type="submit" disabled={form.formState.isSubmitting}>
+              {form.formState.isSubmitting ? "Uploading..." : "Upload"}
+            </Button>
         </div>
       </form>
     </Form>
