@@ -1,16 +1,43 @@
 'use server';
 
-import { writeFile } from 'fs/promises';
-import { mkdir } from 'fs/promises';
+import { writeFile, mkdir, readdir, stat } from 'fs/promises';
 import path from 'path';
 import type { Document } from '@/lib/types';
 
-function getFileType(file: File): Document['type'] {
-  if (file.type.includes('pdf')) return 'pdf';
-  if (file.type.includes('word')) return 'word';
-  if (file.type.includes('image')) return 'image';
-  if (file.type.includes('sheet') || file.type.includes('csv')) return 'spreadsheet';
+function getFileType(fileName: string): Document['type'] {
+  const extension = path.extname(fileName).toLowerCase();
+  if (extension === '.pdf') return 'pdf';
+  if (['.doc', '.docx'].includes(extension)) return 'word';
+  if (['.jpg', '.jpeg', '.png', '.gif', '.svg'].includes(extension)) return 'image';
+  if (['.xls', '.xlsx', '.csv'].includes(extension)) return 'spreadsheet';
   return 'other';
+}
+
+export async function getDocuments(): Promise<{ documents?: Document[], error?: string }> {
+  const uploadDir = path.join(process.cwd(), 'public/uploads');
+  try {
+    // Ensure the directory exists, or we get an error on first run
+    await mkdir(uploadDir, { recursive: true });
+
+    const fileNames = await readdir(uploadDir);
+    const documents: Document[] = [];
+    for (const name of fileNames) {
+      const filePath = path.join(uploadDir, name);
+      const stats = await stat(filePath);
+      documents.push({
+        id: name,
+        name: name,
+        type: getFileType(name),
+        uploadDate: stats.mtime.toISOString().split("T")[0],
+        size: `${(stats.size / 1024 / 1024).toFixed(2)} MB`,
+        url: `/uploads/${encodeURIComponent(name)}`,
+      });
+    }
+    return { documents: documents.sort((a, b) => new Date(b.uploadDate).getTime() - new Date(a.uploadDate).getTime()) };
+  } catch (error) {
+    console.error('Error reading documents:', error);
+    return { error: 'Could not load documents.' };
+  }
 }
 
 export async function uploadFiles(formData: FormData) {
@@ -54,13 +81,14 @@ export async function uploadFiles(formData: FormData) {
 
     try {
       await writeFile(filePath, buffer);
-
+      
+      const stats = await stat(filePath);
       const newDoc: Document = {
         id: `${Date.now()}-${i}`,
         name: docName,
-        type: getFileType(file),
-        uploadDate: new Date().toISOString().split("T")[0],
-        size: `${(file.size / 1024 / 1024).toFixed(2)} MB`,
+        type: getFileType(file.name),
+        uploadDate: stats.mtime.toISOString().split("T")[0],
+        size: `${(stats.size / 1024 / 1024).toFixed(2)} MB`,
         url: `/uploads/${encodeURIComponent(docName)}`,
       };
       newDocs.push(newDoc);

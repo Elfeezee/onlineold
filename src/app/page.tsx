@@ -5,7 +5,6 @@ import { Plus, Search, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { initialDocuments } from "@/lib/data";
 import type { Document } from "@/lib/types";
 import { DocumentTable } from "@/components/document-table";
 import { UploadDocumentForm } from "@/components/upload-document-form";
@@ -14,16 +13,36 @@ import { useToast } from "@/hooks/use-toast";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Card, CardContent } from "@/components/ui/card";
-import { uploadFiles } from "./actions";
+import { uploadFiles, getDocuments } from "./actions";
 
 export default function DashboardPage() {
   const { toast } = useToast();
-  const [documents, setDocuments] = useState<Document[]>(initialDocuments);
+  const [documents, setDocuments] = useState<Document[]>([]);
+  const [isDocumentsLoading, setDocumentsLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [pastAccessPatterns, setPastAccessPatterns] = useState<string[]>([]);
   const [suggestedDocuments, setSuggestedDocuments] = useState<string[]>([]);
   const [isSuggestionsLoading, startSuggestionsTransition] = useTransition();
   const [isUploadDialogOpen, setUploadDialogOpen] = useState(false);
+
+  useEffect(() => {
+    async function loadDocuments() {
+      setDocumentsLoading(true);
+      const { documents, error } = await getDocuments();
+      if (error) {
+        toast({
+          variant: "destructive",
+          title: "Failed to load documents",
+          description: error,
+        });
+      } else {
+        setDocuments(documents || []);
+      }
+      setDocumentsLoading(false);
+    }
+    loadDocuments();
+  }, [toast]);
+  
 
   useEffect(() => {
     if (searchQuery.length > 2) {
@@ -172,6 +191,7 @@ export default function DashboardPage() {
               documents={filteredDocuments}
               onView={handleView}
               onDownload={handleDownload}
+              isLoading={isDocumentsLoading}
             />
           </CardContent>
         </Card>

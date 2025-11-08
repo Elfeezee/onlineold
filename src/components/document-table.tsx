@@ -15,17 +15,36 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Button } from "@/components/ui/button"
-import { MoreHorizontal, Eye, Download } from "lucide-react"
+import { MoreHorizontal, Eye, Download, Loader } from "lucide-react"
 import { FileIcon } from "./file-icon"
 import type { Document } from "@/lib/types"
+import { Skeleton } from "./ui/skeleton"
 
 interface DocumentTableProps {
   documents: Document[];
   onView: (document: Document) => void;
   onDownload: (document: Document) => void;
+  isLoading: boolean;
 }
 
-export function DocumentTable({ documents, onView, onDownload }: DocumentTableProps) {
+export function DocumentTable({ documents, onView, onDownload, isLoading }: DocumentTableProps) {
+  
+  const renderSkeleton = () => {
+    return Array.from({ length: 5 }).map((_, i) => (
+      <TableRow key={i}>
+        <TableCell>
+          <div className="flex items-center gap-3">
+            <Skeleton className="h-6 w-6" />
+            <Skeleton className="h-4 w-48" />
+          </div>
+        </TableCell>
+        <TableCell><Skeleton className="h-4 w-24" /></TableCell>
+        <TableCell><Skeleton className="h-4 w-16" /></TableCell>
+        <TableCell className="text-right"><Skeleton className="h-8 w-8 ml-auto" /></TableCell>
+      </TableRow>
+    ));
+  };
+  
   return (
     <div className="w-full">
       <Table>
@@ -38,7 +57,9 @@ export function DocumentTable({ documents, onView, onDownload }: DocumentTablePr
           </TableRow>
         </TableHeader>
         <TableBody>
-          {documents.length > 0 ? (
+          {isLoading ? (
+             renderSkeleton()
+          ) : documents.length > 0 ? (
             documents.map((doc) => (
               <TableRow key={doc.id}>
                 <TableCell className="font-medium">

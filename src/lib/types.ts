@@ -4,5 +4,5 @@ export type Document = {
   type: 'pdf' | 'word' | 'image' | 'spreadsheet' | 'other';
   uploadDate: string;
   size: string;
-  url?: string;
+  url: string;
 };
