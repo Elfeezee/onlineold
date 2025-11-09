@@ -7,20 +7,20 @@ import { Button } from "@/components/ui/button";
 import {
   Form,
   FormControl,
+  FormDescription,
   FormField,
   FormItem,
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { useToast } from "@/hooks/use-toast";
 import { Plus, Trash2 } from "lucide-react";
 
 const fileSchema = z.custom<FileList>().refine(files => files && files.length > 0, "A file is required.");
 
 const formSchema = z.object({
   fileName: z.string().min(3, {
-    message: "File name must be at least 3 characters.",
+    message: "Group name must be at least 3 characters.",
   }),
   documents: z.array(z.object({ file: fileSchema })).min(1, "At least one document is required."),
 });
@@ -31,8 +31,6 @@ interface UploadDocumentFormProps {
 }
 
 export function UploadDocumentForm({ onUpload, setOpen }: UploadDocumentFormProps) {
-  const { toast } = useToast();
-
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
@@ -66,10 +64,11 @@ export function UploadDocumentForm({ onUpload, setOpen }: UploadDocumentFormProp
           name="fileName"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>File Name</FormLabel>
+              <FormLabel>File Group Name</FormLabel>
               <FormControl>
                 <Input placeholder="e.g., Building Permit 2024-042" {...field} />
               </FormControl>
+              <FormDescription>All uploaded files will be grouped under this name.</FormDescription>
               <FormMessage />
             </FormItem>
           )}
@@ -110,7 +109,7 @@ export function UploadDocumentForm({ onUpload, setOpen }: UploadDocumentFormProp
             </div>
           ))}
            <FormMessage>
-            {form.formState.errors.documents?.message}
+            {form.formState.errors.documents?.root?.message}
            </FormMessage>
 
           <Button

@@ -15,20 +15,20 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Button } from "@/components/ui/button"
-import { MoreHorizontal, Eye, Download, Trash2 } from "lucide-react"
-import { FileIcon } from "./file-icon"
-import type { Document } from "@/lib/types"
+import { MoreHorizontal, Eye, Download, Trash2, Folder, File } from "lucide-react"
+import type { DocumentGroup } from "@/lib/types"
 import { Skeleton } from "./ui/skeleton"
+import { Badge } from "./ui/badge"
 
 interface DocumentTableProps {
-  documents: Document[];
-  onView: (document: Document) => void;
-  onDownload: (document: Document) => void;
-  onDelete: (document: Document) => void;
+  documentGroups: DocumentGroup[];
+  onView: (group: DocumentGroup) => void;
+  onDownload: (group: DocumentGroup) => void;
+  onDelete: (group: DocumentGroup) => void;
   isLoading: boolean;
 }
 
-export function DocumentTable({ documents, onView, onDownload, onDelete, isLoading }: DocumentTableProps) {
+export function DocumentTable({ documentGroups, onView, onDownload, onDelete, isLoading }: DocumentTableProps) {
   
   const renderSkeleton = () => {
     return Array.from({ length: 5 }).map((_, i) => (
@@ -51,26 +51,28 @@ export function DocumentTable({ documents, onView, onDownload, onDelete, isLoadi
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead className="w-[60%]">File Name</TableHead>
-            <TableHead>Date Added</TableHead>
-            <TableHead>Size</TableHead>
+            <TableHead className="w-[60%]">File Group Name</TableHead>
+            <TableHead>Last Uploaded</TableHead>
+            <TableHead>Files</TableHead>
             <TableHead className="text-right">Actions</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {isLoading ? (
              renderSkeleton()
-          ) : documents.length > 0 ? (
-            documents.map((doc) => (
-              <TableRow key={doc.id}>
+          ) : documentGroups.length > 0 ? (
+            documentGroups.map((group) => (
+              <TableRow key={group.id}>
                 <TableCell className="font-medium">
                   <div className="flex items-center gap-3">
-                    <FileIcon type={doc.type} className="h-6 w-6" />
-                    <span className="truncate">{doc.name}</span>
+                    <Folder className="h-6 w-6 text-primary" />
+                    <span className="truncate">{group.name}</span>
                   </div>
                 </TableCell>
-                <TableCell>{doc.uploadDate}</TableCell>
-                <TableCell>{doc.size}</TableCell>
+                <TableCell>{group.mostRecentUpload}</TableCell>
+                <TableCell>
+                  <Badge variant="secondary">{group.fileCount}</Badge>
+                </TableCell>
                 <TableCell className="text-right">
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
@@ -82,15 +84,15 @@ export function DocumentTable({ documents, onView, onDownload, onDelete, isLoadi
                     <DropdownMenuContent align="end">
                       <DropdownMenuLabel>Actions</DropdownMenuLabel>
                       <DropdownMenuSeparator />
-                      <DropdownMenuItem onClick={() => onView(doc)}>
-                        <Eye className="mr-2 h-4 w-4" /> View
+                      <DropdownMenuItem onClick={() => onView(group)}>
+                        <Eye className="mr-2 h-4 w-4" /> View Files
                       </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => onDownload(doc)}>
-                        <Download className="mr-2 h-4 w-4" /> Download
+                      <DropdownMenuItem onClick={() => onDownload(group)} disabled={group.fileCount === 0}>
+                        <Download className="mr-2 h-4 w-4" /> Download All
                       </DropdownMenuItem>
                       <DropdownMenuSeparator />
-                      <DropdownMenuItem onClick={() => onDelete(doc)} className="text-destructive focus:text-destructive">
-                        <Trash2 className="mr-2 h-4 w-4" /> Delete
+                      <DropdownMenuItem onClick={() => onDelete(group)} className="text-destructive focus:text-destructive">
+                        <Trash2 className="mr-2 h-4 w-4" /> Delete Group
                       </DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
@@ -100,7 +102,7 @@ export function DocumentTable({ documents, onView, onDownload, onDelete, isLoadi
           ) : (
             <TableRow>
               <TableCell colSpan={4} className="h-24 text-center">
-                No documents found.
+                No document groups found.
               </TableCell>
             </TableRow>
           )}

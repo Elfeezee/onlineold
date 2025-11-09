@@ -1,11 +1,11 @@
 "use client";
 
 import { useState, useEffect, useMemo, useTransition, useCallback } from "react";
-import { Plus, Search, Sparkles } from "lucide-react";
+import { Plus, Search, Sparkles, Eye, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import type { Document } from "@/lib/types";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogDescription, DialogClose } from "@/components/ui/dialog";
+import type { Document, DocumentGroup } from "@/lib/types";
 import { DocumentTable } from "@/components/document-table";
 import { UploadDocumentForm } from "@/components/upload-document-form";
 import { suggestRelevantDocuments } from "@/ai/flows/suggest-relevant-documents";
@@ -13,7 +13,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Card, CardContent } from "@/components/ui/card";
-import { uploadFiles, getDocuments, deleteDocument } from "./actions";
+import { getDocuments, uploadFiles, deleteDocumentGroup } from "./actions";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -24,22 +24,26 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { FileIcon } from "@/components/file-icon";
+import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
+
 
 export default function DashboardPage() {
   const { toast } = useToast();
-  const [documents, setDocuments] = useState<Document[]>([]);
+  const [documentGroups, setDocumentGroups] = useState<DocumentGroup[]>([]);
   const [isDocumentsLoading, setDocumentsLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [pastAccessPatterns, setPastAccessPatterns] = useState<string[]>([]);
   const [suggestedDocuments, setSuggestedDocuments] = useState<string[]>([]);
   const [isSuggestionsLoading, startSuggestionsTransition] = useTransition();
   const [isUploadDialogOpen, setUploadDialogOpen] = useState(false);
-  const [docToDelete, setDocToDelete] = useState<Document | null>(null);
+  const [groupToDelete, setGroupToDelete] = useState<DocumentGroup | null>(null);
+  const [groupToView, setGroupToView] = useState<DocumentGroup | null>(null);
 
   useEffect(() => {
     async function loadDocuments() {
       setDocumentsLoading(true);
-      const { documents, error } = await getDocuments();
+      const { documentGroups, error } = await getDocuments();
       if (error) {
         toast({
           variant: "destructive",
@@ -47,7 +51,7 @@ export default function DashboardPage() {
           description: error,
         });
       } else {
-        setDocuments(documents || []);
+        setDocumentGroups(documentGroups || []);
       }
       setDocumentsLoading(false);
     }
@@ -66,7 +70,6 @@ export default function DashboardPage() {
           setSuggestedDocuments(result.suggestedDocuments);
         } catch (error) {
           console.error("AI suggestion error:", error);
-          // Do not show a toast for this, as it's a background helper feature.
         }
       });
     } else {
@@ -85,61 +88,80 @@ export default function DashboardPage() {
         });
         return;
     }
-
-    if (result.newDocs && result.newDocs.length > 0) {
-      setDocuments((prev) => [...result.newDocs!, ...prev].sort((a, b) => new Date(b.uploadDate).getTime() - new Date(a.uploadDate).getTime()));
+    
+    if (result.newGroup) {
+      setDocumentGroups((prev) => {
+          const existingGroupIndex = prev.findIndex(g => g.id === result.newGroup!.id);
+          let newGroups = [...prev];
+          if (existingGroupIndex > -1) {
+              // Merge files into existing group
+              const existingGroup = newGroups[existingGroupIndex];
+              const updatedGroup = {
+                  ...existingGroup,
+                  files: [...result.newGroup.files, ...existingGroup.files],
+                  fileCount: existingGroup.fileCount + result.newGroup.fileCount,
+                  mostRecentUpload: result.newGroup.mostRecentUpload,
+              };
+               newGroups[existingGroupIndex] = updatedGroup;
+          } else {
+              // Add new group
+              newGroups.push(result.newGroup);
+          }
+          return newGroups.sort((a, b) => new Date(b.mostRecentUpload).getTime() - new Date(a.mostRecentUpload).getTime());
+      });
       toast({
         title: "Files Uploaded",
-        description: `${result.newDocs.length} document(s) have been successfully uploaded.`,
+        description: `${result.newGroup.fileCount} document(s) have been successfully uploaded.`,
       });
       setUploadDialogOpen(false);
     }
   }, [toast]);
   
-  const handleView = useCallback((doc: Document) => {
-    if (!pastAccessPatterns.includes(doc.name)) {
-      setPastAccessPatterns((prev) => [...prev, doc.name]);
+  const handleView = useCallback((group: DocumentGroup) => {
+    setGroupToView(group);
+    if (!pastAccessPatterns.includes(group.name)) {
+      setPastAccessPatterns((prev) => [...prev, group.name]);
     }
-    if (doc.url) {
-      window.open(doc.url, '_blank');
-    } else {
-      toast({
-        title: `Viewing ${doc.name}`,
-        description: "In a real application, this would open the document viewer.",
-      });
-    }
-  }, [pastAccessPatterns, toast]);
+  }, [pastAccessPatterns]);
 
-  const handleDownload = useCallback((doc: Document) => {
-    if (doc.url) {
-      const link = document.createElement('a');
-      link.href = doc.url;
-      link.download = doc.name;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-    } else {
-      toast({
-        title: `Downloading ${doc.name}`,
-        description: "Your file download would start shortly.",
-      });
+  const handleDownload = useCallback((group: DocumentGroup) => {
+     if (group.files.length === 0) {
+        toast({
+            variant: 'destructive',
+            title: 'No files to download',
+            description: 'This group has no files.'
+        })
+        return;
     }
+    // In a real app, we might zip the files. For now, we'll download them one by one.
+    toast({
+        title: 'Starting Download',
+        description: `Downloading ${group.fileCount} files...`
+    })
+    group.files.forEach(doc => {
+        const link = document.createElement('a');
+        link.href = doc.url;
+        link.download = doc.name;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+    })
   }, [toast]);
 
-  const handleDeleteRequest = useCallback((doc: Document) => {
-    setDocToDelete(doc);
+  const handleDeleteRequest = useCallback((group: DocumentGroup) => {
+    setGroupToDelete(group);
   }, []);
 
   const handleDeleteConfirm = useCallback(async () => {
-    if (!docToDelete) return;
+    if (!groupToDelete) return;
 
-    const originalDocuments = documents;
-    setDocuments((prev) => prev.filter((d) => d.id !== docToDelete.id));
+    const originalGroups = documentGroups;
+    setDocumentGroups((prev) => prev.filter((g) => g.id !== groupToDelete.id));
 
-    const result = await deleteDocument(docToDelete);
+    const result = await deleteDocumentGroup(groupToDelete);
     
     if (result.error) {
-      setDocuments(originalDocuments);
+      setDocumentGroups(originalGroups);
       toast({
         variant: "destructive",
         title: "Delete Failed",
@@ -147,19 +169,28 @@ export default function DashboardPage() {
       });
     } else {
       toast({
-        title: "Document Deleted",
-        description: `"${docToDelete.name}" has been permanently deleted.`,
+        title: "Document Group Deleted",
+        description: `"${groupToDelete.name}" has been permanently deleted.`,
       });
     }
-    setDocToDelete(null);
-  }, [docToDelete, documents, toast]);
+    setGroupToDelete(null);
+  }, [groupToDelete, documentGroups, toast]);
 
-  const filteredDocuments = useMemo(() => {
-    if (!searchQuery) return documents;
-    return documents.filter((doc) =>
-      doc.name.toLowerCase().includes(searchQuery.toLowerCase())
+  const filteredDocumentGroups = useMemo(() => {
+    if (!searchQuery) return documentGroups;
+    return documentGroups.filter((group) =>
+      group.name.toLowerCase().includes(searchQuery.toLowerCase())
     );
-  }, [documents, searchQuery]);
+  }, [documentGroups, searchQuery]);
+
+  const handleIndividualFileDownload = useCallback((doc: Document) => {
+    const link = document.createElement('a');
+    link.href = doc.url;
+    link.download = doc.name;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  }, []);
 
   return (
     <>
@@ -173,12 +204,13 @@ export default function DashboardPage() {
             <DialogTrigger asChild>
               <Button>
                 <Plus />
-                Upload File
+                Upload Files
               </Button>
             </DialogTrigger>
             <DialogContent className="sm:max-w-[425px]">
               <DialogHeader>
-                <DialogTitle>Upload a new document</DialogTitle>
+                <DialogTitle>Upload new documents</DialogTitle>
+                <DialogDescription>Group multiple documents under a single file name.</DialogDescription>
               </DialogHeader>
               <UploadDocumentForm onUpload={handleUpload} setOpen={setUploadDialogOpen} />
             </DialogContent>
@@ -189,7 +221,7 @@ export default function DashboardPage() {
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
             <Input
-              placeholder="Search for files by name..."
+              placeholder="Search for file groups by name..."
               className="pl-10 h-12 text-base"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
@@ -228,7 +260,7 @@ export default function DashboardPage() {
           <Card>
             <CardContent className="p-0">
               <DocumentTable
-                documents={filteredDocuments}
+                documentGroups={filteredDocumentGroups}
                 onView={handleView}
                 onDownload={handleDownload}
                 onDelete={handleDeleteRequest}
@@ -239,17 +271,17 @@ export default function DashboardPage() {
         </main>
       </div>
 
-      <AlertDialog open={!!docToDelete} onOpenChange={(open) => !open && setDocToDelete(null)}>
+      <AlertDialog open={!!groupToDelete} onOpenChange={(open) => !open && setGroupToDelete(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Are you sure?</AlertDialogTitle>
             <AlertDialogDescription>
               This action cannot be undone. This will permanently delete the
-              file <span className="font-semibold">{docToDelete?.name}</span>.
+              file group <span className="font-semibold">{groupToDelete?.name}</span> and all its files.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel onClick={() => setDocToDelete(null)}>Cancel</AlertDialogCancel>
+            <AlertDialogCancel onClick={() => setGroupToDelete(null)}>Cancel</AlertDialogCancel>
             <AlertDialogAction
               onClick={handleDeleteConfirm}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
@@ -259,6 +291,59 @@ export default function DashboardPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <Dialog open={!!groupToView} onOpenChange={(open) => !open && setGroupToView(null)}>
+        <DialogContent className="sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Files in "{groupToView?.name}"</DialogTitle>
+            <DialogDescription>
+              Here are all the documents uploaded to this group.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="py-4">
+              <Card>
+                  <CardContent className="p-0">
+                      <Table>
+                          <TableBody>
+                              {groupToView?.files && groupToView.files.length > 0 ? (
+                                  groupToView.files.map(doc => (
+                                      <TableRow key={doc.id}>
+                                          <TableCell>
+                                              <div className="flex items-center gap-3">
+                                                  <FileIcon type={doc.type} className="h-6 w-6" />
+                                                  <span className="font-medium truncate">{doc.name}</span>
+                                              </div>
+                                          </TableCell>
+                                           <TableCell className="text-muted-foreground">{doc.size}</TableCell>
+                                          <TableCell className="text-right">
+                                              <Button variant="ghost" size="icon" asChild>
+                                                <a href={doc.url} target="_blank" rel="noopener noreferrer">
+                                                  <Eye className="h-4 w-4" />
+                                                  <span className="sr-only">View</span>
+                                                </a>
+                                              </Button>
+                                              <Button variant="ghost" size="icon" onClick={() => handleIndividualFileDownload(doc)}>
+                                                  <Download className="h-4 w-4" />
+                                                  <span className="sr-only">Download</span>
+                                              </Button>
+                                          </TableCell>
+                                      </TableRow>
+                                  ))
+                              ) : (
+                                  <TableRow>
+                                      <TableCell colSpan={3} className="h-24 text-center">No files in this group.</TableCell>
+                                  </TableRow>
+                              )}
+                          </TableBody>
+                      </Table>
+                  </CardContent>
+              </Card>
+          </div>
+          <DialogClose asChild>
+              <Button type="button" variant="secondary">Close</Button>
+          </DialogClose>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }

@@ -2,7 +2,7 @@
 
 import { writeFile, mkdir, readdir, stat, unlink } from 'fs/promises';
 import path from 'path';
-import type { Document } from '@/lib/types';
+import type { Document, DocumentGroup } from '@/lib/types';
 
 function getFileType(fileName: string): Document['type'] {
   const extension = path.extname(fileName).toLowerCase();
@@ -13,19 +13,29 @@ function getFileType(fileName: string): Document['type'] {
   return 'other';
 }
 
-export async function getDocuments(): Promise<{ documents?: Document[], error?: string }> {
+// Regex to match the group name from a file name like "group-name (1).pdf"
+const groupNameRegex = /^(.*?)(\s\(\d+\))?\.\w+$/;
+
+export async function getDocuments(): Promise<{ documentGroups?: DocumentGroup[], error?: string }> {
   const uploadDir = path.join(process.cwd(), 'public/uploads');
   try {
-    // Ensure the directory exists, or we get an error on first run
     await mkdir(uploadDir, { recursive: true });
-
     const fileNames = await readdir(uploadDir);
-    const documents: Document[] = [];
+
+    const documentsByGroup: { [key: string]: Document[] } = {};
+
     for (const name of fileNames) {
       const filePath = path.join(uploadDir, name);
       try {
         const stats = await stat(filePath);
-        documents.push({
+        const match = name.match(groupNameRegex);
+        const groupName = match ? match[1] : name.replace(/\.[^/.]+$/, "");
+
+        if (!documentsByGroup[groupName]) {
+          documentsByGroup[groupName] = [];
+        }
+
+        documentsByGroup[groupName].push({
             id: name,
             name: name,
             type: getFileType(name),
@@ -33,19 +43,35 @@ export async function getDocuments(): Promise<{ documents?: Document[], error?: 
             size: `${(stats.size / 1024 / 1024).toFixed(2)} MB`,
             url: `/uploads/${encodeURIComponent(name)}`,
         });
+
       } catch (statError) {
         console.warn(`Could not stat file ${name}, skipping. Error: ${statError}`)
       }
     }
-    return { documents: documents.sort((a, b) => new Date(b.uploadDate).getTime() - new Date(a.uploadDate).getTime()) };
+
+    const documentGroups: DocumentGroup[] = Object.entries(documentsByGroup).map(([groupName, files]) => {
+      // Sort files to find the most recent one
+      files.sort((a, b) => new Date(b.uploadDate).getTime() - new Date(a.uploadDate).getTime());
+      return {
+        id: groupName,
+        name: groupName,
+        files: files,
+        fileCount: files.length,
+        mostRecentUpload: files[0]?.uploadDate || new Date().toISOString().split("T")[0],
+      };
+    }).sort((a, b) => new Date(b.mostRecentUpload).getTime() - new Date(a.mostRecentUpload).getTime());
+    
+    return { documentGroups };
+
   } catch (error) {
     console.error('Error reading documents:', error);
     return { error: 'Could not load documents.' };
   }
 }
 
+
 export async function uploadFiles(formData: FormData) {
-  const fileName = formData.get('fileName') as string;
+  const groupName = formData.get('fileName') as string;
   const files: File[] = [];
   
   for (const [key, value] of formData.entries()) {
@@ -70,6 +96,7 @@ export async function uploadFiles(formData: FormData) {
   }
   
   const newDocs: Document[] = [];
+  let uploadDate = new Date().toISOString().split('T')[0];
 
   for (let i = 0; i < files.length; i++) {
     const file = files[i];
@@ -77,9 +104,10 @@ export async function uploadFiles(formData: FormData) {
     const buffer = Buffer.from(bytes);
 
     const fileExtension = path.extname(file.name);
+    
     const docName = files.length > 1
-      ? `${fileName} (${i + 1})${fileExtension}`
-      : `${fileName}${fileExtension}`;
+      ? `${groupName} (${i + 1})${fileExtension}`
+      : `${groupName}${fileExtension}`;
 
     const filePath = path.join(uploadDir, docName);
 
@@ -87,11 +115,13 @@ export async function uploadFiles(formData: FormData) {
       await writeFile(filePath, buffer);
       
       const stats = await stat(filePath);
+      uploadDate = stats.mtime.toISOString().split("T")[0];
+
       const newDoc: Document = {
-        id: `${Date.now()}-${i}`,
+        id: docName,
         name: docName,
         type: getFileType(file.name),
-        uploadDate: stats.mtime.toISOString().split("T")[0],
+        uploadDate: uploadDate,
         size: `${(stats.size / 1024 / 1024).toFixed(2)} MB`,
         url: `/uploads/${encodeURIComponent(docName)}`,
       };
@@ -102,22 +132,33 @@ export async function uploadFiles(formData: FormData) {
     }
   }
 
-  return { newDocs };
+  const newGroup: DocumentGroup = {
+      id: groupName,
+      name: groupName,
+      files: newDocs,
+      fileCount: newDocs.length,
+      mostRecentUpload: uploadDate
+  }
+
+  return { newGroup };
 }
 
-export async function deleteDocument(doc: Document): Promise<{ success?: boolean, error?: string }> {
+export async function deleteDocumentGroup(group: DocumentGroup): Promise<{ success?: boolean, error?: string }> {
     const uploadDir = path.join(process.cwd(), 'public/uploads');
-    const filePath = path.join(uploadDir, doc.name);
-
-    try {
-        await unlink(filePath);
-        return { success: true };
-    } catch (error: any) {
-        if (error.code === 'ENOENT') {
-            // File already deleted, consider it a success
-            return { success: true };
+    
+    for (const doc of group.files) {
+        const filePath = path.join(uploadDir, doc.name);
+        try {
+            await unlink(filePath);
+        } catch (error: any) {
+             if (error.code === 'ENOENT') {
+                // File already deleted, continue to next
+                console.warn(`File ${doc.name} not found for deletion, skipping.`);
+                continue;
+            }
+            console.error('Error deleting file:', error);
+            return { error: `Failed to delete ${doc.name}.` };
         }
-        console.error('Error deleting file:', error);
-        return { error: `Failed to delete ${doc.name}.` };
     }
+    return { success: true };
 }
