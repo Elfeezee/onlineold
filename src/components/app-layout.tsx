@@ -30,7 +30,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           <div className="flex items-center gap-2.5 p-2 justify-center">
               <FileArchive className="w-7 h-7 text-primary" />
               <span className="text-xl font-semibold font-headline group-data-[collapsible=icon]:hidden">
-                KASUPDA
+                KASUPDA OLD FILES
               </span>
           </div>
         </SidebarHeader>
