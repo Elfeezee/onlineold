@@ -4,7 +4,7 @@ import { AppLayout } from '@/components/app-layout';
 import { Toaster } from '@/components/ui/toaster';
 
 export const metadata: Metadata = {
-  title: 'KASUPDA Docs Online',
+  title: 'Kasupda old files',
   description: 'Digital document management for KASUPDA',
 };
 
