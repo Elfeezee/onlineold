@@ -15,7 +15,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Button } from "@/components/ui/button"
-import { MoreHorizontal, Eye, Download, Loader } from "lucide-react"
+import { MoreHorizontal, Eye, Download, Trash2 } from "lucide-react"
 import { FileIcon } from "./file-icon"
 import type { Document } from "@/lib/types"
 import { Skeleton } from "./ui/skeleton"
@@ -24,10 +24,11 @@ interface DocumentTableProps {
   documents: Document[];
   onView: (document: Document) => void;
   onDownload: (document: Document) => void;
+  onDelete: (document: Document) => void;
   isLoading: boolean;
 }
 
-export function DocumentTable({ documents, onView, onDownload, isLoading }: DocumentTableProps) {
+export function DocumentTable({ documents, onView, onDownload, onDelete, isLoading }: DocumentTableProps) {
   
   const renderSkeleton = () => {
     return Array.from({ length: 5 }).map((_, i) => (
@@ -86,6 +87,10 @@ export function DocumentTable({ documents, onView, onDownload, isLoading }: Docu
                       </DropdownMenuItem>
                       <DropdownMenuItem onClick={() => onDownload(doc)}>
                         <Download className="mr-2 h-4 w-4" /> Download
+                      </DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem onClick={() => onDelete(doc)} className="text-destructive focus:text-destructive">
+                        <Trash2 className="mr-2 h-4 w-4" /> Delete
                       </DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>

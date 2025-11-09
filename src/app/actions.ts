@@ -1,6 +1,6 @@
 'use server';
 
-import { writeFile, mkdir, readdir, stat } from 'fs/promises';
+import { writeFile, mkdir, readdir, stat, unlink } from 'fs/promises';
 import path from 'path';
 import type { Document } from '@/lib/types';
 
@@ -23,15 +23,19 @@ export async function getDocuments(): Promise<{ documents?: Document[], error?: 
     const documents: Document[] = [];
     for (const name of fileNames) {
       const filePath = path.join(uploadDir, name);
-      const stats = await stat(filePath);
-      documents.push({
-        id: name,
-        name: name,
-        type: getFileType(name),
-        uploadDate: stats.mtime.toISOString().split("T")[0],
-        size: `${(stats.size / 1024 / 1024).toFixed(2)} MB`,
-        url: `/uploads/${encodeURIComponent(name)}`,
-      });
+      try {
+        const stats = await stat(filePath);
+        documents.push({
+            id: name,
+            name: name,
+            type: getFileType(name),
+            uploadDate: stats.mtime.toISOString().split("T")[0],
+            size: `${(stats.size / 1024 / 1024).toFixed(2)} MB`,
+            url: `/uploads/${encodeURIComponent(name)}`,
+        });
+      } catch (statError) {
+        console.warn(`Could not stat file ${name}, skipping. Error: ${statError}`)
+      }
     }
     return { documents: documents.sort((a, b) => new Date(b.uploadDate).getTime() - new Date(a.uploadDate).getTime()) };
   } catch (error) {
@@ -99,4 +103,21 @@ export async function uploadFiles(formData: FormData) {
   }
 
   return { newDocs };
+}
+
+export async function deleteDocument(doc: Document): Promise<{ success?: boolean, error?: string }> {
+    const uploadDir = path.join(process.cwd(), 'public/uploads');
+    const filePath = path.join(uploadDir, doc.name);
+
+    try {
+        await unlink(filePath);
+        return { success: true };
+    } catch (error: any) {
+        if (error.code === 'ENOENT') {
+            // File already deleted, consider it a success
+            return { success: true };
+        }
+        console.error('Error deleting file:', error);
+        return { error: `Failed to delete ${doc.name}.` };
+    }
 }
