@@ -27,12 +27,16 @@ const documentTypes = [
 
 // Create a dynamic schema based on the document types
 const schemaObject = {
-    groupName: z.string().min(3, "Group name must be at least 3 characters long."),
+    applicantName: z.string().min(3, "Applicant name must be at least 3 characters long."),
     ...documentTypes.reduce((acc, docType) => {
         acc[docType] = z
             .any()
             .refine(
-                (files) => typeof window === 'undefined' || (files instanceof FileList && files.length > 0),
+                (files) => typeof window === 'undefined' || files instanceof FileList,
+                "File is required."
+            )
+            .refine(
+                (files) => typeof window === 'undefined' || files.length > 0,
                 "File is required."
             ).optional();
         return acc;
@@ -64,7 +68,7 @@ export function UploadDocumentForm({ onUpload, setOpen }: UploadDocumentFormProp
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: {
-      groupName: "",
+      applicantName: "",
     },
     mode: "onChange",
   });
@@ -72,14 +76,13 @@ export function UploadDocumentForm({ onUpload, setOpen }: UploadDocumentFormProp
   async function onSubmit(values: FormValues) {
     startTransition(async () => {
         const formData = new FormData();
-        formData.append("fileName", values.groupName);
+        formData.append("fileName", values.applicantName);
 
         let fileIndex = 0;
         for (const docType of documentTypes) {
             const fileList = values[docType];
             if (fileList && fileList.length > 0) {
                 const file = fileList[0];
-                // Use a more descriptive name for the file on the server
                 const newFileName = `${docType}`;
                 formData.append(`file_${fileIndex}`, file, newFileName);
                 fileIndex++;
@@ -99,12 +102,12 @@ export function UploadDocumentForm({ onUpload, setOpen }: UploadDocumentFormProp
         <div className="space-y-4 max-h-[60vh] overflow-y-auto pr-4">
            <FormField
             control={form.control}
-            name="groupName"
+            name="applicantName"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>File Group Name</FormLabel>
+                <FormLabel>Applicant Name</FormLabel>
                 <FormControl>
-                  <Input placeholder="e.g., Building Permit Application 2024" {...field} />
+                  <Input placeholder="e.g., John Doe" {...field} />
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -142,4 +145,3 @@ export function UploadDocumentForm({ onUpload, setOpen }: UploadDocumentFormProp
     </Form>
   );
 }
-
