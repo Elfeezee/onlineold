@@ -27,6 +27,7 @@ const documentTypes = [
 
 // Create a dynamic schema based on the document types
 const schemaObject = {
+    fileName: z.string().min(3, "File name must be at least 3 characters long."),
     applicantName: z.string().min(3, "Applicant name must be at least 3 characters long."),
     ...documentTypes.reduce((acc, docType) => {
         acc[docType] = z
@@ -68,6 +69,7 @@ export function UploadDocumentForm({ onUpload, setOpen }: UploadDocumentFormProp
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: {
+      fileName: "",
       applicantName: "",
     },
     mode: "onChange",
@@ -76,7 +78,7 @@ export function UploadDocumentForm({ onUpload, setOpen }: UploadDocumentFormProp
   async function onSubmit(values: FormValues) {
     startTransition(async () => {
         const formData = new FormData();
-        formData.append("fileName", values.applicantName);
+        formData.append("fileName", values.fileName);
 
         let fileIndex = 0;
         for (const docType of documentTypes) {
@@ -100,6 +102,19 @@ export function UploadDocumentForm({ onUpload, setOpen }: UploadDocumentFormProp
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 py-4">
         <div className="space-y-4 max-h-[60vh] overflow-y-auto pr-4">
+           <FormField
+            control={form.control}
+            name="fileName"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>File Name</FormLabel>
+                <FormControl>
+                  <Input placeholder="e.g., Building Permit 2024" {...field} />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
            <FormField
             control={form.control}
             name="applicantName"
