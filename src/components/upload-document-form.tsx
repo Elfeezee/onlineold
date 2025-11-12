@@ -2,7 +2,7 @@
 "use client";
 
 import { z } from "zod";
-import { useForm, useFieldArray } from "react-hook-form";
+import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Button } from "@/components/ui/button";
 import {
@@ -14,19 +14,42 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { Plus, Trash2 } from "lucide-react";
 import { useTransition } from "react";
 
+const documentTypes = [
+  "Land Title Document (C of O)",
+  "Site Analysis Report (SAR)",
+  "Complete Working Drawings",
+  "Structural Drawing/Calculation/Supervision Letter",
+  "Applicant's Identification (Voter's Card, etc.)",
+  "Utility Receipt/Bill",
+] as const;
 
-const fileListSchema = z.any()
-  .refine(files => typeof window === 'undefined' || (files instanceof FileList && files.length > 0), "File is required.");
-  
-const formSchema = z.object({
-  groupName: z.string().min(3, "Group name must be at least 3 characters long."),
-  files: z.array(z.object({
-    file: fileListSchema,
-  })).min(1, "Please upload at least one file."),
-});
+// Create a dynamic schema based on the document types
+const schemaObject = {
+    groupName: z.string().min(3, "Group name must be at least 3 characters long."),
+    ...documentTypes.reduce((acc, docType) => {
+        acc[docType] = z
+            .any()
+            .refine(
+                (files) => typeof window === 'undefined' || (files instanceof FileList && files.length > 0),
+                "File is required."
+            ).optional();
+        return acc;
+    }, {} as Record<typeof documentTypes[number], z.ZodTypeAny>)
+};
+
+const formSchema = z.object(schemaObject).refine(
+    (data) => {
+        // Ensure at least one file is uploaded
+        return documentTypes.some(docType => data[docType] && data[docType].length > 0);
+    },
+    {
+        message: "Please upload at least one document.",
+        path: [documentTypes[0]], // Show error on the first file input
+    }
+);
+
 
 type FormValues = z.infer<typeof formSchema>;
 
@@ -42,25 +65,26 @@ export function UploadDocumentForm({ onUpload, setOpen }: UploadDocumentFormProp
     resolver: zodResolver(formSchema),
     defaultValues: {
       groupName: "",
-      files: [{ file: undefined }],
     },
     mode: "onChange",
-  });
-
-  const { fields, append, remove } = useFieldArray({
-      control: form.control,
-      name: "files",
   });
 
   async function onSubmit(values: FormValues) {
     startTransition(async () => {
         const formData = new FormData();
         formData.append("fileName", values.groupName);
-        values.files.forEach((fileItem, index) => {
-            if (fileItem.file && fileItem.file.length > 0) {
-                formData.append(`file_${index}`, fileItem.file[0]);
+
+        let fileIndex = 0;
+        for (const docType of documentTypes) {
+            const fileList = values[docType];
+            if (fileList && fileList.length > 0) {
+                const file = fileList[0];
+                // Use a more descriptive name for the file on the server
+                const newFileName = `${docType}`;
+                formData.append(`file_${fileIndex}`, file, newFileName);
+                fileIndex++;
             }
-        });
+        }
         
         await onUpload(formData);
         
@@ -73,7 +97,7 @@ export function UploadDocumentForm({ onUpload, setOpen }: UploadDocumentFormProp
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 py-4">
         <div className="space-y-4 max-h-[60vh] overflow-y-auto pr-4">
-          <FormField
+           <FormField
             control={form.control}
             name="groupName"
             render={({ field }) => (
@@ -87,58 +111,35 @@ export function UploadDocumentForm({ onUpload, setOpen }: UploadDocumentFormProp
             )}
           />
 
-          <div>
-             <h3 className="text-sm font-medium mb-2 mt-4">Files</h3>
-              {fields.map((field, index) => (
-                  <div key={field.id} className="flex items-end gap-2 mb-4 p-3 border rounded-md relative">
-                       <div className="grid gap-2 flex-1">
-                           <FormField
-                            control={form.control}
-                            name={`files.${index}.file`}
-                            render={({ field: { onChange, value, ...rest } }) => (
-                                <FormItem>
-                                    <FormLabel className="text-xs">File {index + 1}</FormLabel>
-                                    <FormControl>
-                                        <Input type="file" onChange={(e) => onChange(e.target.files)} {...rest} />
-                                    </FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                            )}
-                          />
-                       </div>
-                        {fields.length > 1 && (
-                           <Button
-                               type="button"
-                               variant="ghost"
-                               size="icon"
-                               className="text-destructive hover:bg-destructive/10"
-                               onClick={() => remove(index)}
-                           >
-                               <Trash2 className="h-4 w-4" />
-                           </Button>
-                        )}
-                  </div>
+          <div className="space-y-4 pt-4">
+             <h3 className="text-sm font-medium">Required Documents</h3>
+              {documentTypes.map((docType) => (
+                  <FormField
+                    key={docType}
+                    control={form.control}
+                    name={docType}
+                    render={({ field: { onChange, value, ...rest } }) => (
+                        <FormItem className="p-3 border rounded-md">
+                            <FormLabel className="text-xs">{docType}</FormLabel>
+                            <FormControl>
+                                <Input type="file" onChange={(e) => onChange(e.target.files)} {...rest} />
+                            </FormControl>
+                            <FormMessage />
+                        </FormItem>
+                    )}
+                  />
               ))}
-               <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="mt-2"
-                    onClick={() => append({ file: undefined })}
-                >
-                    <Plus className="mr-2 h-4 w-4" />
-                    Add Another File
-                </Button>
           </div>
         </div>
 
         <div className="flex justify-end gap-2 pt-4 border-t">
             <Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
             <Button type="submit" disabled={isPending || !form.formState.isValid}>
-              {isPending ? "Uploading..." : "Upload All Files"}
+              {isPending ? "Uploading..." : "Upload Files"}
             </Button>
         </div>
       </form>
     </Form>
   );
 }
+

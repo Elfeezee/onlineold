@@ -1,3 +1,4 @@
+
 'use server';
 
 import { writeFile, mkdir, readdir, stat, unlink } from 'fs/promises';
@@ -28,8 +29,11 @@ export async function getDocuments(): Promise<{ documentGroups?: DocumentGroup[]
       const filePath = path.join(uploadDir, name);
       try {
         const stats = await stat(filePath);
-        const match = name.match(groupNameRegex);
-        const groupName = match ? match[1] : name.replace(/\.[^/.]+$/, "");
+        
+        // This regex will extract "Building Permit 2024" from "Building Permit 2024 (Land Title Document).pdf"
+        const groupMatch = name.match(/^(.*)\s\(/);
+        const groupName = groupMatch ? groupMatch[1].trim() : name.replace(/\.[^/.]+$/, "");
+
 
         if (!documentsByGroup[groupName]) {
           documentsByGroup[groupName] = [];
@@ -50,7 +54,6 @@ export async function getDocuments(): Promise<{ documentGroups?: DocumentGroup[]
     }
 
     const documentGroups: DocumentGroup[] = Object.entries(documentsByGroup).map(([groupName, files]) => {
-      // Sort files to find the most recent one
       files.sort((a, b) => new Date(b.uploadDate).getTime() - new Date(a.uploadDate).getTime());
       return {
         id: groupName,
@@ -104,10 +107,9 @@ export async function uploadFiles(formData: FormData) {
     const buffer = Buffer.from(bytes);
 
     const fileExtension = path.extname(file.name);
+    const originalDocType = file.name.replace(fileExtension, ''); // The name we passed from the form
     
-    const docName = files.length > 1
-      ? `${groupName} (${i + 1})${fileExtension}`
-      : `${groupName}${fileExtension}`;
+    const docName = `${groupName} (${originalDocType})${fileExtension}`;
 
     const filePath = path.join(uploadDir, docName);
 
