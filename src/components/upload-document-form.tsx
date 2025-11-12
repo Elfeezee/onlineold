@@ -15,15 +15,31 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Plus, Trash2 } from "lucide-react";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 const fileSchema = z.custom<FileList>().refine(files => files && files.length > 0, "A file is required.");
 
 const formSchema = z.object({
-  fileName: z.string().min(3, {
-    message: "Group name must be at least 3 characters.",
+  fileName: z.string().min(1, {
+    message: "Please select a document type.",
   }),
   documents: z.array(z.object({ file: fileSchema })).min(1, "At least one document is required."),
 });
+
+const documentTypes = [
+  "Land Title Document (C of O)",
+  "Site Analysis Report (SAR)",
+  "Complete Working Drawings",
+  "Structural Drawing/Calculation/Supervision Letter",
+  "Applicant's Identification (Voter's Card, etc.)",
+  "Utility Receipt/Bill",
+];
 
 interface UploadDocumentFormProps {
   onUpload: (data: FormData) => Promise<void>;
@@ -64,11 +80,22 @@ export function UploadDocumentForm({ onUpload, setOpen }: UploadDocumentFormProp
           name="fileName"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>File Group Name</FormLabel>
-              <FormControl>
-                <Input placeholder="e.g., Building Permit 2024-042" {...field} />
-              </FormControl>
-              <FormDescription>All uploaded files will be grouped under this name.</FormDescription>
+              <FormLabel>Document Type</FormLabel>
+              <Select onValueChange={field.onChange} defaultValue={field.value}>
+                <FormControl>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select a document type" />
+                  </SelectTrigger>
+                </FormControl>
+                <SelectContent>
+                  {documentTypes.map((type) => (
+                    <SelectItem key={type} value={type}>
+                      {type}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <FormDescription>All uploaded files will be grouped under this document type.</FormDescription>
               <FormMessage />
             </FormItem>
           )}
