@@ -27,31 +27,29 @@ const documentTypes = [
 
 type DocumentTypeName = typeof documentTypes[number];
 
+const fileSchema = z.custom<FileList>().optional();
+
+const additionalFileSchema = z.object({
+  file: z.custom<FileList>(val => val instanceof FileList && val.length > 0, "Please select a file or remove this field."),
+  name: z.string().min(1, "Please provide a name for the additional document.")
+});
+
 // Create a Zod schema dynamically from the document types array
 const formSchema = z.object({
   ...Object.fromEntries(
     documentTypes.map(type => [
       type,
-      z.custom<FileList>(val => val instanceof FileList, "Please select a file").optional()
+      fileSchema
     ])
   ),
-  additionalFiles: z.array(z.object({
-      file: z.custom<FileList>(val => val instanceof FileList && val.length > 0, "Please select a file or remove this field."),
-      name: z.string().min(1, "Please provide a name for the additional document.")
-  })).optional()
+  additionalFiles: z.array(additionalFileSchema).optional()
 }).refine(data => {
-    const hasStandardFile = Object.keys(data).some(key => {
-        if (key !== 'additionalFiles') {
-            const value = data[key as keyof typeof data];
-            return value instanceof FileList && value.length > 0;
-        }
-        return false;
-    });
+    const hasStandardFile = Object.values(data).some(value => value instanceof FileList && value.length > 0);
     const hasAdditionalFile = data.additionalFiles && data.additionalFiles.length > 0;
     return hasStandardFile || hasAdditionalFile;
 }, {
     message: "Please upload at least one document.",
-    path: [documentTypes[0]], // Show error on the first field
+    path: [documentTypes[0]], // Show error on the first standard field if no files are provided at all
 });
 
 
@@ -67,7 +65,7 @@ export function UploadDocumentForm({ onUpload, setOpen }: UploadDocumentFormProp
     resolver: zodResolver(formSchema),
     defaultValues: {
       ...Object.fromEntries(documentTypes.map(type => [type, undefined])),
-      additionalFiles: []
+      additionalFiles: [],
     }
   });
 
@@ -78,11 +76,13 @@ export function UploadDocumentForm({ onUpload, setOpen }: UploadDocumentFormProp
 
   async function onSubmit(values: FormValues) {
     const uploadPromises: Promise<void>[] = [];
+    let fileUploaded = false;
 
     // Process standard document types
     for (const docType of documentTypes) {
         const fileList = values[docType as DocumentTypeName];
         if (fileList && fileList.length > 0) {
+            fileUploaded = true;
             const formData = new FormData();
             formData.append("fileName", docType);
             formData.append(`file_0`, fileList[0]);
@@ -94,6 +94,7 @@ export function UploadDocumentForm({ onUpload, setOpen }: UploadDocumentFormProp
     if (values.additionalFiles) {
         for (const additionalFile of values.additionalFiles) {
             if (additionalFile.file && additionalFile.file.length > 0 && additionalFile.name) {
+                fileUploaded = true;
                 const formData = new FormData();
                 formData.append("fileName", additionalFile.name);
                 formData.append(`file_0`, additionalFile.file[0]);
@@ -102,7 +103,7 @@ export function UploadDocumentForm({ onUpload, setOpen }: UploadDocumentFormProp
         }
     }
 
-    if (uploadPromises.length === 0) {
+    if (!fileUploaded) {
         form.setError(documentTypes[0], { type: "manual", message: "Please upload at least one document." });
         return;
     }
