@@ -122,7 +122,7 @@ export function UploadDocumentForm({ onUpload, setOpen }: UploadDocumentFormProp
               <FormItem>
                 <FormLabel>Applicant Name</FormLabel>
                 <FormControl>
-                  <Input placeholder="e.g., John Doe" {...field} />
+                  <Input placeholder="e.g., Kabir Rabiu" {...field} />
                 </FormControl>
                 <FormMessage />
               </FormItem>
