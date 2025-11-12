@@ -29,29 +29,31 @@ type DocumentTypeName = typeof documentTypes[number];
 
 const fileSchema = z.custom<FileList>().optional();
 
+// An empty FileList doesn't have a `length` property, so we need a more robust check.
+const fileListSchema = z.custom<FileList>(val => val instanceof FileList, "Please select a file.");
+
 const additionalFileSchema = z.object({
-  file: z.custom<FileList>(val => val instanceof FileList && val.length > 0, "Please select a file or remove this field."),
-  name: z.string().min(1, "Please provide a name for the additional document.")
+  name: z.string().min(1, "Document name is required."),
+  file: fileListSchema.refine(files => files.length > 0, "File is required."),
 });
 
 // Create a Zod schema dynamically from the document types array
 const formSchema = z.object({
   ...Object.fromEntries(
     documentTypes.map(type => [
-      type,
+      type.replace(/\s+/g, '_'), // Zod keys can't have spaces
       fileSchema
     ])
   ),
-  additionalFiles: z.array(additionalFileSchema).optional()
+  additionalFiles: z.array(additionalFileSchema).optional(),
 }).refine(data => {
     const hasStandardFile = Object.values(data).some(value => value instanceof FileList && value.length > 0);
     const hasAdditionalFile = data.additionalFiles && data.additionalFiles.length > 0;
     return hasStandardFile || hasAdditionalFile;
 }, {
     message: "Please upload at least one document.",
-    path: [documentTypes[0]], // Show error on the first standard field if no files are provided at all
+    path: [`${documentTypes[0].replace(/\s+/g, '_')}`], // Show error on the first standard field if no files are provided at all
 });
-
 
 type FormValues = z.infer<typeof formSchema>;
 
@@ -64,9 +66,10 @@ export function UploadDocumentForm({ onUpload, setOpen }: UploadDocumentFormProp
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: {
-      ...Object.fromEntries(documentTypes.map(type => [type, undefined])),
+      ...Object.fromEntries(documentTypes.map(type => [type.replace(/\s+/g, '_'), undefined])),
       additionalFiles: [],
-    }
+    },
+    mode: "onChange",
   });
 
   const { fields, append, remove } = useFieldArray({
@@ -76,40 +79,39 @@ export function UploadDocumentForm({ onUpload, setOpen }: UploadDocumentFormProp
 
   async function onSubmit(values: FormValues) {
     const uploadPromises: Promise<void>[] = [];
-    let fileUploaded = false;
-
+    
     // Process standard document types
-    for (const docType of documentTypes) {
-        const fileList = values[docType as DocumentTypeName];
-        if (fileList && fileList.length > 0) {
-            fileUploaded = true;
-            const formData = new FormData();
-            formData.append("fileName", docType);
-            formData.append(`file_0`, fileList[0]);
-            uploadPromises.push(onUpload(formData));
-        }
-    }
+    documentTypes.forEach(docType => {
+      const key = docType.replace(/\s+/g, '_') as keyof FormValues;
+      const fileList = values[key] as FileList | undefined;
+      if (fileList && fileList.length > 0) {
+        const formData = new FormData();
+        formData.append("fileName", docType);
+        formData.append(`file_0`, fileList[0]);
+        uploadPromises.push(onUpload(formData));
+      }
+    });
     
     // Process additional files
     if (values.additionalFiles) {
-        for (const additionalFile of values.additionalFiles) {
-            if (additionalFile.file && additionalFile.file.length > 0 && additionalFile.name) {
-                fileUploaded = true;
-                const formData = new FormData();
-                formData.append("fileName", additionalFile.name);
-                formData.append(`file_0`, additionalFile.file[0]);
-                uploadPromises.push(onUpload(formData));
-            }
+      values.additionalFiles.forEach(additionalFile => {
+        if (additionalFile.file && additionalFile.file.length > 0 && additionalFile.name) {
+          const formData = new FormData();
+          formData.append("fileName", additionalFile.name);
+          formData.append(`file_0`, additionalFile.file[0]);
+          uploadPromises.push(onUpload(formData));
         }
+      });
     }
 
-    if (!fileUploaded) {
-        form.setError(documentTypes[0], { type: "manual", message: "Please upload at least one document." });
+    if (uploadPromises.length === 0) {
+        form.setError(`${documentTypes[0].replace(/\s+/g, '_')}` as any, { type: "manual", message: "Please upload at least one document." });
         return;
     }
 
     await Promise.all(uploadPromises);
     setOpen(false);
+    form.reset();
   }
 
   return (
@@ -120,7 +122,7 @@ export function UploadDocumentForm({ onUpload, setOpen }: UploadDocumentFormProp
              <FormField
                 key={docType}
                 control={form.control}
-                name={docType as DocumentTypeName}
+                name={docType.replace(/\s+/g, '_') as any}
                 render={({ field: { onChange, value, ...rest } }) => (
                   <FormItem>
                     <FormLabel>{docType}</FormLabel>
@@ -160,7 +162,7 @@ export function UploadDocumentForm({ onUpload, setOpen }: UploadDocumentFormProp
                            <FormField
                             control={form.control}
                             name={`additionalFiles.${index}.file`}
-                            render={({ field: { onChange, ...rest } }) => (
+                            render={({ field: { onChange, value, ...rest } }) => (
                                 <FormItem>
                                     <FormLabel className="text-xs">File</FormLabel>
                                     <FormControl>
@@ -187,7 +189,7 @@ export function UploadDocumentForm({ onUpload, setOpen }: UploadDocumentFormProp
                     variant="outline"
                     size="sm"
                     className="mt-2"
-                    onClick={() => append({ name: "", file: new FileList() })}
+                    onClick={() => append({ name: "", file: new FileList() } as any)}
                 >
                     <Plus className="mr-2 h-4 w-4" />
                     Add More
@@ -197,7 +199,7 @@ export function UploadDocumentForm({ onUpload, setOpen }: UploadDocumentFormProp
 
         <div className="flex justify-end gap-2 pt-4 border-t">
             <Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
-            <Button type="submit" disabled={form.formState.isSubmitting}>
+            <Button type="submit" disabled={form.formState.isSubmitting || !form.formState.isValid}>
               {form.formState.isSubmitting ? "Uploading..." : "Upload All Files"}
             </Button>
         </div>
