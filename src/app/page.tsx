@@ -94,27 +94,23 @@ export default function DashboardPage() {
           const existingGroupIndex = prev.findIndex(g => g.id === result.newGroup!.id);
           let newGroups = [...prev];
           if (existingGroupIndex > -1) {
-              // This is a new version of an existing document, replace the old files.
               const updatedGroup = {
-                  ...result.newGroup,
-                   // For simplicity, we assume new uploads replace old ones if grouped.
-                   // If versioning is needed, the logic would be different.
-                   files: result.newGroup.files,
-                   fileCount: result.newGroup.fileCount
+                  ...newGroups[existingGroupIndex],
+                  files: [...newGroups[existingGroupIndex].files, ...result.newGroup.files],
+                  fileCount: newGroups[existingGroupIndex].files.length + result.newGroup.files.length,
+                  mostRecentUpload: result.newGroup.mostRecentUpload,
               };
-               newGroups[existingGroupIndex] = updatedGroup;
+              newGroups[existingGroupIndex] = updatedGroup;
           } else {
-              // Add new group
               newGroups.push(result.newGroup);
           }
           return newGroups.sort((a, b) => new Date(b.mostRecentUpload).getTime() - new Date(a.mostRecentUpload).getTime());
       });
       toast({
-        title: "File Uploaded",
-        description: `${result.newGroup.name} has been successfully uploaded.`,
+        title: "Files Uploaded",
+        description: `${result.newGroup.name} has been successfully updated.`,
       });
-      // We don't close the dialog here, allowing for multiple uploads.
-      // The form itself controls closing.
+      setUploadDialogOpen(false);
     }
   }, [toast]);
   
@@ -134,7 +130,6 @@ export default function DashboardPage() {
         })
         return;
     }
-    // In a real app, we might zip the files. For now, we'll download them one by one.
     toast({
         title: 'Starting Download',
         description: `Downloading ${group.fileCount} files...`
