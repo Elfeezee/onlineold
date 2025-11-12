@@ -1,3 +1,4 @@
+
 "use client";
 
 import { z } from "zod";
@@ -25,35 +26,87 @@ const documentTypes = [
   "Utility Receipt/Bill",
 ] as const;
 
-type DocumentTypeName = typeof documentTypes[number];
+// A Zod schema for a FileList, ensuring it's not empty.
+const fileListSchema = z.any()
+  .refine(files => typeof window === 'undefined' || (files instanceof FileList && files.length > 0), "File is required.");
 
-const fileSchema = z.custom<FileList>().optional();
-
-// An empty FileList doesn't have a `length` property, so we need a more robust check.
-const fileListSchema = z.custom<FileList>(val => val instanceof FileList, "Please select a file.");
-
+// Schema for a single additional file. Both fields are optional initially.
 const additionalFileSchema = z.object({
-  name: z.string().min(1, "Document name is required."),
-  file: fileListSchema.refine(files => files.length > 0, "File is required."),
+  name: z.string(),
+  file: z.any(),
 });
 
-// Create a Zod schema dynamically from the document types array
+// The main form schema
 const formSchema = z.object({
+  // Dynamically create schema fields for the standard document types
   ...Object.fromEntries(
     documentTypes.map(type => [
-      type.replace(/\s+/g, '_'), // Zod keys can't have spaces
-      fileSchema
+      type.replace(/\s+/g, '_'),
+      z.any().optional() // Standard files are optional
     ])
   ),
+  // Array of additional files, also optional
   additionalFiles: z.array(additionalFileSchema).optional(),
-}).refine(data => {
-    const hasStandardFile = Object.values(data).some(value => value instanceof FileList && value.length > 0);
-    const hasAdditionalFile = data.additionalFiles && data.additionalFiles.length > 0;
-    return hasStandardFile || hasAdditionalFile;
-}, {
-    message: "Please upload at least one document.",
-    path: [`${documentTypes[0].replace(/\s+/g, '_')}`], // Show error on the first standard field if no files are provided at all
+}).superRefine((data, ctx) => {
+  // This refinement only runs on the client
+  if (typeof window === 'undefined') {
+    return;
+  }
+  
+  let hasFile = false;
+
+  // Check if any standard document has a file
+  for (const key in data) {
+      if (key !== 'additionalFiles') {
+          const fileList = data[key as keyof typeof data] as FileList | undefined;
+          if (fileList && fileList.length > 0) {
+              hasFile = true;
+              break;
+          }
+      }
+  }
+
+  // Check additional files only if no standard file was found yet
+  if (!hasFile && data.additionalFiles) {
+    for (const file of data.additionalFiles) {
+      if (file.file && file.file.length > 0) {
+        hasFile = true;
+        break;
+      }
+    }
+  }
+  
+  // If no files are provided anywhere, add a global error
+  if (!hasFile) {
+    ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Please upload at least one document.",
+        path: [`${documentTypes[0].replace(/\s+/g, '_')}`], // Attach error to the first field
+    });
+  }
+
+  // Validate that each additional file has both a name and a file if either is present
+  data.additionalFiles?.forEach((file, index) => {
+      const hasName = file.name && file.name.trim().length > 0;
+      const hasFile = file.file && file.file.length > 0;
+
+      if(hasName && !hasFile) {
+          ctx.addIssue({
+              code: z.ZodIssueCode.custom,
+              message: "File is required.",
+              path: [`additionalFiles.${index}.file`],
+          });
+      }
+       if(!hasName && hasFile) {
+          ctx.addIssue({
+              code: z.ZodIssueCode.custom,
+              message: "Document name is required.",
+              path: [`additionalFiles.${index}.name`],
+          });
+      }
+  })
 });
+
 
 type FormValues = z.infer<typeof formSchema>;
 
@@ -105,6 +158,7 @@ export function UploadDocumentForm({ onUpload, setOpen }: UploadDocumentFormProp
     }
 
     if (uploadPromises.length === 0) {
+        // This case should be prevented by the refined schema, but it's good to have a fallback.
         form.setError(`${documentTypes[0].replace(/\s+/g, '_')}` as any, { type: "manual", message: "Please upload at least one document." });
         return;
     }
@@ -123,14 +177,13 @@ export function UploadDocumentForm({ onUpload, setOpen }: UploadDocumentFormProp
                 key={docType}
                 control={form.control}
                 name={docType.replace(/\s+/g, '_') as any}
-                render={({ field: { onChange, value, ...rest } }) => (
+                render={({ field }) => (
                   <FormItem>
                     <FormLabel>{docType}</FormLabel>
                     <FormControl>
                       <Input
                         type="file"
-                        onChange={(e) => onChange(e.target.files)}
-                        {...rest}
+                        onChange={(e) => field.onChange(e.target.files)}
                       />
                     </FormControl>
                     <FormMessage />
@@ -189,7 +242,7 @@ export function UploadDocumentForm({ onUpload, setOpen }: UploadDocumentFormProp
                     variant="outline"
                     size="sm"
                     className="mt-2"
-                    onClick={() => append({ name: "", file: new FileList() } as any)}
+                    onClick={() => append({ name: "", file: undefined })}
                 >
                     <Plus className="mr-2 h-4 w-4" />
                     Add More
