@@ -94,13 +94,13 @@ export default function DashboardPage() {
           const existingGroupIndex = prev.findIndex(g => g.id === result.newGroup!.id);
           let newGroups = [...prev];
           if (existingGroupIndex > -1) {
-              // Merge files into existing group
-              const existingGroup = newGroups[existingGroupIndex];
+              // This is a new version of an existing document, replace the old files.
               const updatedGroup = {
-                  ...existingGroup,
-                  files: [...result.newGroup.files, ...existingGroup.files],
-                  fileCount: existingGroup.fileCount + result.newGroup.fileCount,
-                  mostRecentUpload: result.newGroup.mostRecentUpload,
+                  ...result.newGroup,
+                   // For simplicity, we assume new uploads replace old ones if grouped.
+                   // If versioning is needed, the logic would be different.
+                   files: result.newGroup.files,
+                   fileCount: result.newGroup.fileCount
               };
                newGroups[existingGroupIndex] = updatedGroup;
           } else {
@@ -110,10 +110,11 @@ export default function DashboardPage() {
           return newGroups.sort((a, b) => new Date(b.mostRecentUpload).getTime() - new Date(a.mostRecentUpload).getTime());
       });
       toast({
-        title: "Files Uploaded",
-        description: `${result.newGroup.fileCount} document(s) have been successfully uploaded.`,
+        title: "File Uploaded",
+        description: `${result.newGroup.name} has been successfully uploaded.`,
       });
-      setUploadDialogOpen(false);
+      // We don't close the dialog here, allowing for multiple uploads.
+      // The form itself controls closing.
     }
   }, [toast]);
   
@@ -207,10 +208,10 @@ export default function DashboardPage() {
                 Upload Files
               </Button>
             </DialogTrigger>
-            <DialogContent className="sm:max-w-[425px]">
+            <DialogContent className="sm:max-w-lg">
               <DialogHeader>
                 <DialogTitle>Upload new documents</DialogTitle>
-                <DialogDescription>Group multiple documents under a single file name.</DialogDescription>
+                <DialogDescription>Select the files for each required document type.</DialogDescription>
               </DialogHeader>
               <UploadDocumentForm onUpload={handleUpload} setOpen={setUploadDialogOpen} />
             </DialogContent>
