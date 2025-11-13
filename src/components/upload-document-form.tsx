@@ -18,6 +18,7 @@ import { useTransition } from "react";
 import { Plus, Trash2 } from "lucide-react";
 
 const documentTypes = [
+  "Building Permit",
   "Land title documents",
   "Site Analysis Report (SAR)",
   "Architectural Drawings",
