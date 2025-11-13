@@ -21,7 +21,7 @@ const documentTypes = [
   "Land title documents",
   "Site Analysis Report (SAR)",
   "Complete Working Drawings",
-  "Structural Drawing/Calculation/Supervision Letter",
+  "Structural Drawing/Supervision Letter",
   "Applicant's Identification (Voter's Card, etc.)",
   "Utility Receipt/Bill",
 ] as const;
