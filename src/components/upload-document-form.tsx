@@ -140,7 +140,7 @@ export function UploadDocumentForm({ onUpload, setOpen }: UploadDocumentFormProp
               <FormItem>
                 <FormLabel>File Name</FormLabel>
                 <FormControl>
-                  <Input placeholder="e.g., Building Permit 2024" {...field} />
+                  <Input {...field} />
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -153,7 +153,7 @@ export function UploadDocumentForm({ onUpload, setOpen }: UploadDocumentFormProp
               <FormItem>
                 <FormLabel>Applicant Name</FormLabel>
                 <FormControl>
-                  <Input placeholder="e.g., Kabir Rabiu" {...field} />
+                  <Input {...field} />
                 </FormControl>
                 <FormMessage />
               </FormItem>
