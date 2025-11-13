@@ -18,7 +18,7 @@ import { useTransition } from "react";
 import { Plus, Trash2 } from "lucide-react";
 
 const documentTypes = [
-  "Land Title Document (C of O)",
+  "Land title documents",
   "Site Analysis Report (SAR)",
   "Complete Working Drawings",
   "Structural Drawing/Calculation/Supervision Letter",
