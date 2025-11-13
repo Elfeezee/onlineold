@@ -20,7 +20,9 @@ import { Plus, Trash2 } from "lucide-react";
 const documentTypes = [
   "Land title documents",
   "Site Analysis Report (SAR)",
-  "Complete Working Drawings",
+  "Architectural Drawings",
+  "Electrical Drawings",
+  "Mechanical Drawings",
   "Structural Drawing/Supervision Letter",
   "Applicant's Identification (Voter's Card, etc.)",
   "Utility Receipt/Bill",
