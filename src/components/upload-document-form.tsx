@@ -50,7 +50,6 @@ const additionalFileSchema = z.object({
 const schemaObject = {
     fileNumber: z.string().min(1, "File number is required."),
     fileName: z.string().min(3, "File name must be at least 3 characters long."),
-    applicantName: z.string().min(3, "Applicant name must be at least 3 characters long."),
     plotAddress: z.string().min(5, "Plot address must be at least 5 characters long."),
     ...documentTypes.reduce((acc, docType) => {
         acc[docType] = fileSchema;
@@ -88,7 +87,6 @@ export function UploadDocumentForm({ onUpload, setOpen }: UploadDocumentFormProp
     defaultValues: {
       fileNumber: "",
       fileName: "",
-      applicantName: "",
       plotAddress: "",
       additionalFiles: [],
     },
@@ -159,19 +157,6 @@ export function UploadDocumentForm({ onUpload, setOpen }: UploadDocumentFormProp
             render={({ field }) => (
               <FormItem>
                 <FormLabel>File Name</FormLabel>
-                <FormControl>
-                  <Input {...field} />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-           <FormField
-            control={form.control}
-            name="applicantName"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Applicant Name</FormLabel>
                 <FormControl>
                   <Input {...field} />
                 </FormControl>
