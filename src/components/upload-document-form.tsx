@@ -48,6 +48,7 @@ const additionalFileSchema = z.object({
 
 // Create a dynamic schema based on the document types
 const schemaObject = {
+    oldFileNumber: z.string().min(1, "Old File Number is required."),
     fileNumber: z.string().min(1, "File number is required."),
     fileName: z.string().min(3, "File name must be at least 3 characters long."),
     plotAddress: z.string().min(5, "Plot address must be at least 5 characters long."),
@@ -85,6 +86,7 @@ export function UploadDocumentForm({ onUpload, setOpen }: UploadDocumentFormProp
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: {
+      oldFileNumber: "",
       fileNumber: "",
       fileName: "",
       plotAddress: "",
@@ -138,6 +140,19 @@ export function UploadDocumentForm({ onUpload, setOpen }: UploadDocumentFormProp
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 py-4">
         <div className="space-y-4 max-h-[60vh] overflow-y-auto pr-4">
+           <FormField
+            control={form.control}
+            name="oldFileNumber"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Old File Number</FormLabel>
+                <FormControl>
+                  <Input {...field} />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
            <FormField
             control={form.control}
             name="fileNumber"
