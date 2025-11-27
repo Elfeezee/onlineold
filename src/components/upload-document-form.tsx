@@ -49,7 +49,7 @@ const additionalFileSchema = z.object({
 // Create a dynamic schema based on the document types
 const schemaObject = {
     oldFileNumber: z.string().min(1, "Old File Number is required."),
-    fileNumber: z.string().min(1, "File number is required."),
+    fileNumber: z.string().min(1, "KBP Number is required."),
     fileName: z.string().min(3, "File name must be at least 3 characters long."),
     plotAddress: z.string().min(5, "Plot address must be at least 5 characters long."),
     ...documentTypes.reduce((acc, docType) => {
@@ -158,7 +158,7 @@ export function UploadDocumentForm({ onUpload, setOpen }: UploadDocumentFormProp
             name="fileNumber"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>File Number</FormLabel>
+                <FormLabel>KBP Number</FormLabel>
                 <FormControl>
                   <Input {...field} />
                 </FormControl>
